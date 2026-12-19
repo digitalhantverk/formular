@@ -1,0 +1,102 @@
+# Publicerar paketet på npmjs.com när en versionstagg (v0.2.0 osv.) pushas från main.
+# Trusted publishing: npm godtar bara det här arbetsflödet i det här repot, via en kortlivad
+# OIDC-biljett. Ingen nyckel sparas någonstans, och varje version får en signerad
+# ursprungsuppgift (provenance) som visar vilken commit och vilket arbetsflöde som byggde den.
+name: Publicera
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+# Två publiceringar får aldrig köras samtidigt.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  # Allt som kör beroendenas kod (npm ci, tester) sker här, utan rätt att publicera.
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Hela historiken, för att kunna se att taggen ligger på main.
+          fetch-depth: 0
+
+      # Ingen cache här: det som publiceras ska kontrolleras med rena, nyhämtade paket.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Taggen måste ligga på main och stämma med versionen i package.json.
+      - name: Kontrollera taggen
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Taggen $GITHUB_REF_NAME stämmer inte med package.json ($version)." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Taggen pekar på en commit som inte finns på main." >&2
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm audit signatures
+      - run: npm run verify
+
+  # Publiceringen: bara npm själv körs här, inga beroenden installeras. Paketet är källkoden som
+  # den är (files i package.json), så inget byggsteg behövs.
+  publish:
+    name: publish
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Miljön får bara köras från versionstaggar (Settings → Environments → npm), och npm godtar
+    # bara publiceringar från den här miljön (Trusted Publisher på npmjs.com).
+    environment: npm
+    permissions:
+      contents: read # läsa koden
+      id-token: write # OIDC-biljetten som npm byter mot en engångsnyckel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Trusted publishing kräver npm 11.5.1 eller senare. Node 22 har npm 10, Node 24 har npm 11.
+      # Node 24 används bara för att köra npm publish; inget av paketets kod körs här. Ingen
+      # separat npm-installation från registret i det här jobbet.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+
+      - name: Kontrollera npm-versionen
+        run: |
+          node -e '
+            const [major, minor] = process.argv[1].split(".").map(Number);
+            if (major < 11 || (major === 11 && minor < 5)) {
+              console.error("npm " + process.argv[1] + " är för gammal för trusted publishing.");
+              process.exit(1);
+            }' "$(npm --version)"
+
+      # access och provenance står i package.json (publishConfig). npm använder trusted publishing
+      # när det är inställt på npmjs.com. NPM_BOOTSTRAP_TOKEN behövs bara för den allra första
+      # publiceringen, innan paketet finns och trusted publishing kan ställas in. Den ligger i
+      # miljön npm och tas bort direkt efteråt (README, "Första publiceringen på npmjs.com").
+      - run: npm publish --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
