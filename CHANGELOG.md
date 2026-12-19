@@ -8,7 +8,15 @@ första riktiga kundsajten använder paketet.
 Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
 En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
-## 0.2.0 (ej släppt)
+## 0.2.1 (ej släppt)
+
+### Nytt
+
+- Varje version läggs i kö på npmjs.com (`npm stage publish`) och blir synlig först när ägaren
+  godkänner den med tvåstegsverifiering. Arbetsflödet kan inte längre publicera på egen hand.
+  Koden är oförändrad.
+
+## 0.2.0 (2026-12-19)
 
 ### Brytande
 

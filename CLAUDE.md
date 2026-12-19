@@ -7,8 +7,10 @@ Kontext för Claude Code (och andra AI-assistenter) i det här repot. Läs `READ
 Paketet `@digitalhantverk/formular`: formulär-Workern som Digital Hantverks sajter (portfolion
 och kundsajterna) delar. Varje sajt har en tunn egen Worker med sin konfiguration. Repot och
 paketet är publika med MIT-licens (ägarens beslut 2026-12-19, så att inga nycklar behövs) och
-publiceras på npmjs.com med trusted publishing från `publish.yml`. Säkerheten får aldrig bygga på
-att koden är hemlig: allt som är hemligt eller sajtspecifikt står i sajternas egna inställningar.
+publiceras på npmjs.com med trusted publishing och staged publishing från `publish.yml`:
+arbetsflödet köar versionen, och ägaren godkänner den på npmjs.com med tvåstegsverifiering.
+Säkerheten får aldrig bygga på att koden är hemlig: allt som är hemligt eller sajtspecifikt står
+i sajternas egna inställningar.
 
 ## Säkerhet först
 
@@ -48,9 +50,10 @@ att koden är hemlig: allt som är hemligt eller sajtspecifikt står i sajternas
 - **Repot är publikt:** inga personnamn, privata adresser eller kunduppgifter i kod,
   dokumentation, exempel eller commit-meddelanden. Skriv "ägaren" om den som äger paketet.
 - Ny version: semver, `CHANGELOG.md` (avsnitten Säkerhet, Brytande, Nytt, Rättat), tagg
-  `vX.Y.Z` på `main` (arbetsflödet `publish.yml`). En ny huvudversion behövs när en sajts
-  konfiguration måste ändras; före 1.0.0 räcker en ny mellanversion (0.1 → 0.2). Regler för att
-  uppgradera sajter står i README under "Uppgradera en sajt".
+  `vX.Y.Z` på `main` (arbetsflödet `publish.yml`), sedan ägarens godkännande på npmjs.com. En
+  ny huvudversion behövs när en sajts konfiguration måste ändras; före 1.0.0 räcker en ny
+  mellanversion (0.1 → 0.2). Regler för att uppgradera sajter står i README under "Uppgradera en
+  sajt".
 - Kör `npm run verify` och `npm run test:e2e` innan du säger att en ändring är klar.
 - Actions i arbetsflödena låses till en commit (SHA) med versionen som kommentar.
 - **Arbetsflöde:** gren → PR → CI → granskning → merge. Pusha aldrig direkt till `main`.
