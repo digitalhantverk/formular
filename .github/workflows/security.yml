@@ -1,0 +1,116 @@
+# Säkerhetsanalys: kodanalys (Semgrep), hemligheter (Gitleaks), sårbara beroenden (OSV-Scanner)
+# och säkra arbetsflöden (zizmor, actionlint). Körs på varje PR, på main och varje måndag, så
+# att nya sårbarheter i oförändrad kod också upptäcks. Allt körs här; inget laddas upp.
+name: Säkerhet
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      # Semgreps öppna regler i en låst version, så att resultatet inte ändras av sig självt.
+      SEMGREP_RULES_COMMIT: bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Hämta reglerna
+        run: |
+          git init -q "$RUNNER_TEMP/rules"
+          git -C "$RUNNER_TEMP/rules" fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$SEMGREP_RULES_COMMIT"
+          git -C "$RUNNER_TEMP/rules" checkout -q FETCH_HEAD
+
+      # Alla verktyg körs som avbildningar låsta till sin kontrollsumma (digest).
+      - name: Semgrep
+        # semgrep/semgrep 1.190.0
+        run: |
+          docker run --rm -e SEMGREP_SEND_METRICS=off \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/rules:/rules:ro" --workdir /src \
+            semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402 \
+            semgrep scan --metrics=off --disable-version-check --error \
+              --config /rules/javascript --config /rules/typescript \
+              --config /rules/generic/secrets --config /rules/generic/unicode \
+              --config /rules/yaml/github-actions \
+              --exclude node_modules --exclude reports .
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Hela historiken, så att en hemlighet som lagts till och tagits bort också hittas.
+          fetch-depth: 0
+
+      - name: Gitleaks
+        # ghcr.io/gitleaks/gitleaks v8.30.1
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --verbose --no-banner
+
+  osv-scanner:
+    name: osv-scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Googles databas över sårbarheter (OSV), som komplement till npm audit.
+      - name: OSV-Scanner
+        # ghcr.io/google/osv-scanner v2.8.0
+        run: |
+          docker run --rm -v "$PWD:/src:ro" \
+            ghcr.io/google/osv-scanner@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e \
+            scan source --lockfile /src/package-lock.json
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Säkerhetsfel i arbetsflödena: för breda behörigheter, olåsta actions, injektion m.m.
+      - name: zizmor
+        # ghcr.io/zizmorcore/zizmor 1.33.1
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --workdir /repo \
+            ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 \
+            --offline --persona=auditor --min-severity=low .github/workflows
+      # Syntax- och logikfel i arbetsflödena.
+      - name: actionlint
+        # rhysd/actionlint 1.7.12
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --workdir /repo \
+            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color

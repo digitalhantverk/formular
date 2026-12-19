@@ -1,0 +1,70 @@
+# GitHubs kodanalys (CodeQL) och beroendegranskning. Gratis för publika repon; i ett privat repo
+# kräver de GitHub Code Security, så de hoppas då över i stället för att fallera. Semgrep och
+# OSV-Scanner i security.yml körs alltid.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: codeql
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # ladda upp resultatet till fliken Security
+    steps:
+      # Schemalagda körningar har ingen repo-information i händelsen, så synligheten hämtas här.
+      - name: Repots synlighet
+        id: repo
+        # Svarar API:et inte true eller false stoppas jobbet, så att analysen aldrig hoppas över tyst.
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          case "$private" in
+            true | false) echo "private=$private" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Kunde inte läsa repots synlighet." >&2; exit 1 ;;
+          esac
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - if: steps.repo.outputs.private == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: steps.repo.outputs.private == 'false'
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript, actions
+          build-mode: none
+          queries: security-extended
+
+      - if: steps.repo.outputs.private == 'false'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  dependency-review:
+    name: dependency-review
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # Stoppar en PR som lägger till ett beroende med en känd sårbarhet. Licenser granskas inte:
+      # paketet har inga beroenden vid körning, så verktygens licenser (t.ex. LGPL i Wranglers
+      # bildbibliotek) följer inte med det som publiceras. Får paketet ett körberoende ska dess
+      # licens granskas för hand i PR:en.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low

@@ -1,0 +1,8 @@
+.wrangler/
+node_modules/
+package-lock.json
+coverage/
+reports/
+test-results/
+playwright-report/
+.stryker-tmp/

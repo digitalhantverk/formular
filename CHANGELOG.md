@@ -1,0 +1,54 @@
+# Ändringar
+
+Versionerna följer [semver](https://semver.org/lang/sv/). Från 1.0.0: en ny huvudversion
+(1.x → 2.0) kan kräva ändringar i sajternas konfiguration, övriga gör det inte. **Före 1.0.0 kan
+varje ny mellanversion (0.1 → 0.2) bryta**; bara 0.1.0 → 0.1.1 är säker. 1.0.0 släpps innan den
+första riktiga kundsajten använder paketet.
+
+Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
+En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
+
+## 0.2.0 (ej släppt)
+
+### Brytande
+
+- Paketet heter nu `@digitalhantverk/formular` och ligger på npmjs.com i stället för GitHub
+  Packages, och repot är `digitalhantverk/formular`. I sajtens Worker-mapp: ta bort raderna för
+  den gamla namnrymden och `npm.pkg.github.com` ur `.npmrc`, ta bort `NODE_AUTH_TOKEN` och
+  `packages: read` ur CI och byggvariabeln `NODE_AUTH_TOKEN` i Cloudflare, byt beroendet
+  (avinstallera det gamla paketet och kör
+  `npm install @digitalhantverk/formular@0.2.0 --save-exact`, så att låsfilen pekar på
+  registry.npmjs.org) och byt importen i Workern till `'@digitalhantverk/formular'`.
+  Konfigurationen och API:t är oförändrade.
+
+### Nytt
+
+- Publikt med MIT-licens, publicerat från GitHub Actions med provenance (från nästa version med
+  trusted publishing). Ingen nyckel behövs för att installera paketet.
+- Varje loggrad har anropets `cf-ray` (om huvudet ser ut som ett ray-id), så att ett inskick
+  kan följas från sajtens Pages-funktion till Workern.
+
+### Rättat
+
+- Läcktesterna täcker nu alla utfall som loggas (hastighetsgränser, Turnstile, fällan,
+  torrläge, skarpt läge, mejlfel och saknad IP-adress).
+
+## 0.1.0 (2026-12-19)
+
+- Första versionen, flyttad från portfoliosajtens formulär-Worker och gjord konfigurerbar.
+  Publicerad privat på GitHub Packages under ett tidigare namn.
+- Flera formulär per Worker, var och ett med egen adress, Turnstile-åtgärd och ämnesrad.
+- Fälttyper: text, textarea, email (kan bli svarsadress), tel, date, select, number och
+  checkbox, alla med strikta gränser.
+- Torrläge (`MODE=dry-run`) där allt kontrolleras men inget skickas.
+- `FormResponse` (svarets form) och `FIELD_LIMITS` (gränser som inte står i konfigurationen),
+  så att sajtens formulär kan använda serverns exakta gränser.
+- Koden är uppdelad i domän, användningsfall och adaptrar (se `docs/arkitektur.md`).
+- Saknas besökarens IP-adress (`CF-Connecting-IP`) stängs formuläret (503).
+- Besökarens flerradstext citeras med `> ` i mejlet, så att den inte kan se ut som mejlets egna
+  rader.
+- Osynliga tecken stoppas enligt Unicodes kategorier (\p{Cc}, \p{Cf},
+  \p{Co}, \p{Cn}, \p{Cs}, \p{Default_Ignorable_Code_Point}) plus tom punktskrift. U+FE0F godtas
+  bara där den syns: efter ett tecken som annars visas som text (❤️, ©️) och i sifferrutor
+  (1️⃣). Det täcker bl.a. variantväljare, utfyllnadstecken, mjukt bindestreck och taggtecken,
+  som kan dölja text, t.ex. instruktioner till en AI som läser mejlet.
