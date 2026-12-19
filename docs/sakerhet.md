@@ -68,10 +68,12 @@ står i `codeql.yml`. De är gratis för publika repon och körs när repot är 
 repo hoppas de över (jobbet frågar GitHub om repots synlighet), och Semgrep och OSV-Scanner
 fyller samma roll.
 
-Paketet publiceras med trusted publishing (`publish.yml`, miljön `npm` som bara versionstaggar
-når och där varje publicering kräver ägarens godkännande): ingen nyckel finns, npm godtar bara det arbetsflödet i den miljön, och varje version får
-provenance. Jobbet som får publicera (och har OIDC-rätten) installerar inga beroenden; tester och
-`npm ci` körs i ett eget jobb utan den rätten, så att ett elakt beroende inte kan publicera. När engångsinställningen i README ("Första publiceringen på
-npmjs.com") är gjord är publicering med nycklar avstängd på npmjs.com (Require two-factor
-authentication and disallow tokens) och engångsnyckeln borttagen; fram till dess kan den nyckeln
-publicera.
+Paketet publiceras med staged publishing och trusted publishing (`publish.yml`, miljön `npm`
+som bara versionstaggar når). Arbetsflödet kan bara lägga en version i kö (`npm stage publish`);
+den blir synlig först när ägaren godkänner den på npmjs.com med tvåstegsverifiering. Ingen nyckel
+finns: npm godtar bara det arbetsflödet i den miljön, och Trusted Publisher på npmjs.com tillåter
+bara `npm stage publish`, inte `npm publish` eller `npm dist-tag`. Varje version får provenance.
+Jobbet som har OIDC-rätten installerar inga beroenden; tester och `npm ci` körs i ett eget jobb
+utan den rätten, så att ett elakt beroende inte kan publicera. Publicering med nycklar är
+avstängd på npmjs.com (Require two-factor authentication and disallow tokens). Även om någon
+skulle komma åt arbetsflödet eller repot kan de alltså bara köa en version, inte släppa den.

@@ -1,7 +1,9 @@
-# Publicerar paketet på npmjs.com när en versionstagg (v0.2.0 osv.) pushas från main.
-# Trusted publishing: npm godtar bara det här arbetsflödet i det här repot, via en kortlivad
-# OIDC-biljett. Ingen nyckel sparas någonstans, och varje version får en signerad
-# ursprungsuppgift (provenance) som visar vilken commit och vilket arbetsflöde som byggde den.
+# Lägger en ny version i kö på npmjs.com när en versionstagg (v0.2.1 osv.) pushas från main.
+# Staged publishing: arbetsflödet kan bara köa versionen (npm stage publish). Den blir synlig
+# först när ägaren godkänner den på npmjs.com med tvåstegsverifiering. Trusted publishing: npm
+# godtar bara det här arbetsflödet i det här repot, via en kortlivad OIDC-biljett. Ingen nyckel
+# sparas någonstans, och varje version får en signerad ursprungsuppgift (provenance) som visar
+# vilken commit och vilket arbetsflöde som byggde den.
 name: Publicera
 
 on:
@@ -75,8 +77,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Trusted publishing kräver npm 11.5.1 eller senare. Node 22 har npm 10, Node 24 har npm 11.
-      # Node 24 används bara för att köra npm publish; inget av paketets kod körs här. Ingen
+      # npm stage publish kräver npm 11.15.0 eller senare. Node 22 har npm 10, Node 24 har npm 11.
+      # Node 24 används bara för att köra npm stage publish; inget av paketets kod körs här. Ingen
       # separat npm-installation från registret i det här jobbet.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -88,15 +90,12 @@ jobs:
         run: |
           node -e '
             const [major, minor] = process.argv[1].split(".").map(Number);
-            if (major < 11 || (major === 11 && minor < 5)) {
-              console.error("npm " + process.argv[1] + " är för gammal för trusted publishing.");
+            if (major < 11 || (major === 11 && minor < 15)) {
+              console.error("npm " + process.argv[1] + " är för gammal för npm stage publish.");
               process.exit(1);
             }' "$(npm --version)"
 
-      # access och provenance står i package.json (publishConfig). npm använder trusted publishing
-      # när det är inställt på npmjs.com. NPM_BOOTSTRAP_TOKEN behövs bara för den allra första
-      # publiceringen, innan paketet finns och trusted publishing kan ställas in. Den ligger i
-      # miljön npm och tas bort direkt efteråt (README, "Första publiceringen på npmjs.com").
-      - run: npm publish --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
+      # access och provenance står i package.json (publishConfig). Inloggningen sker med OIDC
+      # (Trusted Publisher på npmjs.com, som bara tillåter npm stage publish). Ingen nyckel
+      # används. Versionen får taggen latest när ägaren godkänner den.
+      - run: npm stage publish --ignore-scripts

@@ -179,49 +179,47 @@ Före 1.0.0 kan varje ny mellanversion (0.1 → 0.2) bryta. Från 1.0.0 bryter b
 huvudversion. Se `CHANGELOG.md` för hur ändringar och säkerhetsfixar märks.
 
 1. Ändra i en PR, med tester. Uppdatera `version` i `package.json` och `CHANGELOG.md`.
-2. När PR:en är mergad och allt är grönt: tagga `main` med versionen, t.ex. `v0.2.0`, och pusha
-   taggen. Arbetsflödet **Publicera** kontrollerar att taggen stämmer och ligger på `main`, kör
-   alla kontroller och publicerar.
-3. Uppdatera sajterna en i taget, med egen PR och grön CI. En säkerhetsfix ska ut till alla
+2. När PR:en är mergad och allt är grönt: skapa en release på `main` med versionen som tagg,
+   t.ex. `v0.2.1`. Arbetsflödet **Publicera** kontrollerar att taggen stämmer och ligger på
+   `main`, kör alla kontroller och lägger versionen i kö på npmjs.com (`npm stage publish`).
+3. **Godkänn versionen:** npmjs.com → paketet → fliken **Staged Packages** (eller
+   `npm stage list @digitalhantverk/formular` och `npm stage view <id>`). Kontrollera att versionen
+   stämmer med releasen, och godkänn med **Approve** och tvåstegsverifiering
+   (eller `npm stage approve <id>`). Först då blir versionen synlig och får taggen `latest`.
+   Stämmer något inte: **Reject** (`npm stage reject <id>`).
+4. Uppdatera sajterna en i taget, med egen PR och grön CI. En säkerhetsfix ska ut till alla
    sajter inom 7 dagar.
 
-### Första publiceringen på npmjs.com (en gång)
+### Inställningarna för publiceringen (gjorda en gång)
 
 Paketet ligger i npm-organisationen `digitalhantverk` (namnrymden `@digitalhantverk`) och
-byggs från det publika repot `digitalhantverk/formular`. Trusted publishing kan bara ställas in
-för ett paket som redan finns, så den första versionen publiceras med en engångsnyckel. Gör så
-här, i den här ordningen:
+byggs från det publika repot `digitalhantverk/formular`. Version 0.2.0 publicerades med en
+engångsnyckel, eftersom trusted publishing bara kan ställas in för ett paket som redan finns.
+Därefter gäller det här, och det ska stå kvar så:
 
-1. **npm-organisationen:** kontrollera att kontot som ska publicera är **Owner** i
-   organisationen `digitalhantverk` på npmjs.com och har tvåstegsverifiering påslagen.
-2. **Repot på GitHub:** Settings → Advanced Security (hette tidigare Code security): slå på
+1. **npm-organisationen:** kontot som publicerar är **Owner** i organisationen `digitalhantverk`
+   på npmjs.com och har tvåstegsverifiering påslagen.
+2. **Repot på GitHub:** Settings → Advanced Security (hette tidigare Code security):
    **Dependency graph** (jobbet `dependency-review` i `codeql.yml` fallerar med "Forbidden"
    utan den), **Dependabot alerts**, **Private vulnerability reporting** (`SECURITY.md`
-   hänvisar dit), **Secret scanning** och **Push protection**. Settings → Actions → General → Approval for running fork pull request
-   workflows: **Require approval for all external contributors**, så att ingen utomstående PR
-   kör arbetsflöden utan att ägaren tittat på den.
-3. **Miljön `npm`:** Settings → Environments → New environment `npm` → Deployment branches and
-   tags → Selected branches and tags → lägg till taggmönstret `v*`, och **Required reviewers** →
-   ägarens GitHub-konto. Då kan bara en versionstagg köra publiceringen, och varje publicering
-   väntar på att ägaren godkänner den i Actions. Det är det egentliga skyddet: en tagg kan peka
-   på vilken commit som helst, och då körs den committens `publish.yml`.
-4. **Engångsnyckeln:** npmjs.com → Access Tokens → **Generate New Token** → **Granular Access
-   Token**: giltig 1 dag, **Bypass two-factor authentication** (annars kräver npm en engångskod
-   som CI inte kan ge), Packages and scopes → **Read and write** → **Only select packages and
-   scopes** → `@digitalhantverk`, Organizations → **No access**. Lägg den som hemligheten
-   `NPM_BOOTSTRAP_TOKEN` i miljön `npm` (inte som repo-hemlighet).
-5. **Publicera 0.2.0:** skapa releasen `v0.2.0` på `main` i GitHub. **Publicera** körs; godkänn
-   jobbet `publish` i Actions, så publiceras paketet med provenance.
-6. **Ta bort nyckeln direkt:** radera hemligheten `NPM_BOOTSTRAP_TOKEN` i miljön `npm` och
-   nyckeln på npmjs.com.
-7. Paketet på npmjs.com → **Settings** → **Publishing access** → **Require two-factor
-   authentication and disallow tokens**. Därefter finns ingen nyckel som kan publicera.
-8. **Trusted Publisher**, samma dag som nästa version släpps (npm kontrollerar inställningen
-   först vid publiceringen, och en ny inställning som inte har använts inom 2 dagar slutar
-   gälla): paketet på npmjs.com → **Settings** → **Trusted Publisher** → GitHub Actions:
-   Organization or user `digitalhantverk`, Repository `formular`, Workflow filename
-   `publish.yml`, Environment name `npm`, tillåt `npm publish`. Skapa sedan releasen. Har
-   inställningen hunnit gå ut: ta bort den och skapa en ny.
+   hänvisar dit), **Secret scanning** och **Push protection** påslagna. Settings → Actions →
+   General → Approval for running fork pull request workflows: **Require approval for all
+   external contributors**, så att ingen utomstående PR kör arbetsflöden utan att ägaren tittat
+   på den.
+3. **Miljön `npm`:** Settings → Environments → `npm` → Deployment branches and tags → Selected
+   branches and tags → bara taggmönstret `v*`. Då kan bara en versionstagg köra publiceringen.
+   Ingen hemlighet i miljön (engångsnyckeln `NPM_BOOTSTRAP_TOKEN` är borttagen, även på
+   npmjs.com).
+4. **Trusted Publisher:** paketet på npmjs.com → **Settings** → **Trusted Publisher** → GitHub
+   Actions: Organization or user `digitalhantverk`, Repository `formular`, Workflow filename
+   `publish.yml`, Environment name `npm`. Under Allowed actions är **Allow npm publish** och
+   **Allow npm dist-tag** urbockade, så att arbetsflödet bara kan köa versioner
+   (`npm stage publish` är alltid tillåtet). npm kontrollerar inställningen först vid
+   publiceringen, och en ny inställning som inte har använts inom 2 dagar slutar gälla (ta då
+   bort den och skapa en ny, och släpp en version samma dag).
+5. **Publishing access:** samma sida → **Require two-factor authentication and disallow
+   tokens**. Ingen nyckel kan publicera, och varje version kräver ägarens godkännande med
+   tvåstegsverifiering.
 
 ### Uppgradera en sajt (även för AI-agenter)
 
