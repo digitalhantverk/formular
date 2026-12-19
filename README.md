@@ -208,13 +208,17 @@ Därefter gäller det här, och det ska stå kvar så:
    på den.
 3. **Miljön `npm`:** Settings → Environments → `npm` → Deployment branches and tags → Selected
    branches and tags → bara taggmönstret `v*`. Då kan bara en versionstagg köra publiceringen.
+   **Required reviewers** behövs inte när versionerna godkänns på npmjs.com, men kan läggas till
+   som ett extra steg.
    Ingen hemlighet i miljön (engångsnyckeln `NPM_BOOTSTRAP_TOKEN` är borttagen, även på
    npmjs.com).
 4. **Trusted Publisher:** paketet på npmjs.com → **Settings** → **Trusted Publisher** → GitHub
    Actions: Organization or user `digitalhantverk`, Repository `formular`, Workflow filename
    `publish.yml`, Environment name `npm`. Under Allowed actions är **Allow npm publish** och
    **Allow npm dist-tag** urbockade, så att arbetsflödet bara kan köa versioner
-   (`npm stage publish` är alltid tillåtet). npm kontrollerar inställningen först vid
+   (`npm stage publish` är alltid tillåtet). Under Permissions ska det bara stå
+   `npm stage publish`. Det är det egentliga skyddet: en tagg kan peka på vilken commit som
+   helst, och då körs den committens `publish.yml`, men den kan bara köa en version. npm kontrollerar inställningen först vid
    publiceringen, och en ny inställning som inte har använts inom 2 dagar slutar gälla (ta då
    bort den och skapa en ny, och släpp en version samma dag).
 5. **Publishing access:** samma sida → **Require two-factor authentication and disallow

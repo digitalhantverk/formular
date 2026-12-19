@@ -75,5 +75,7 @@ finns: npm godtar bara det arbetsflödet i den miljön, och Trusted Publisher p�
 bara `npm stage publish`, inte `npm publish` eller `npm dist-tag`. Varje version får provenance.
 Jobbet som har OIDC-rätten installerar inga beroenden; tester och `npm ci` körs i ett eget jobb
 utan den rätten, så att ett elakt beroende inte kan publicera. Publicering med nycklar är
-avstängd på npmjs.com (Require two-factor authentication and disallow tokens). Även om någon
-skulle komma åt arbetsflödet eller repot kan de alltså bara köa en version, inte släppa den.
+avstängd på npmjs.com (Require two-factor authentication and disallow tokens). Så länge de
+inställningarna på npmjs.com står kvar (README, "Inställningarna för publiceringen") kan den som
+kommer åt arbetsflödet eller repot bara köa en version, inte släppa den. Kontrollera vid varje
+release att Trusted Publisher bara visar `npm stage publish` under Permissions.
