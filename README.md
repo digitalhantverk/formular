@@ -195,8 +195,9 @@ här, i den här ordningen:
 1. **npm-organisationen:** kontrollera att kontot som ska publicera är **Owner** i
    organisationen `digitalhantverk` på npmjs.com och har tvåstegsverifiering påslagen.
 2. **Repot på GitHub:** Settings → Advanced Security (hette tidigare Code security): slå på
-   **Private vulnerability reporting** (`SECURITY.md` hänvisar dit), **Secret scanning** och
-   **Push protection**. Settings → Actions → General → Approval for running fork pull request
+   **Dependency graph** (jobbet `dependency-review` i `codeql.yml` fallerar med "Forbidden"
+   utan den), **Dependabot alerts**, **Private vulnerability reporting** (`SECURITY.md`
+   hänvisar dit), **Secret scanning** och **Push protection**. Settings → Actions → General → Approval for running fork pull request
    workflows: **Require approval for all external contributors**, så att ingen utomstående PR
    kör arbetsflöden utan att ägaren tittat på den.
 3. **Miljön `npm`:** Settings → Environments → New environment `npm` → Deployment branches and
