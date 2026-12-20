@@ -1,4 +1,5 @@
 // Värdeobjektet e-postadress: en adress i säker form, eller ingen alls.
+import { decodePunycode } from './punycode';
 import { length } from './text';
 import { LINE_UNSAFE } from './unsafe';
 
@@ -9,6 +10,22 @@ export const EMAIL_MAX_LENGTH = 254;
 const LOCAL_PART = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+$/;
 const DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const TOP_LEVEL = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+
+/**
+ * En etikett i domänen, i ASCII. En "xn--"-etikett (punycode, RFC 5891) måste vara exakt den
+ * punycode som URL-parsern ger för etikettens tecken. Annars kan den vara omöjlig att avkoda,
+ * bara innehålla ASCII, innehålla tecken som en domän inte får ha eller vara en annan form av
+ * samma domän. URL-parsern i Cloudflares körmiljö och i Node 26 kontrollerar inte det själv.
+ * Andra etiketter med "--" på plats 3 och 4 godtas, eftersom äldre domäner kan ha sådana.
+ */
+export function isValidDomainLabel(label: string): boolean {
+  if (!DOMAIN_LABEL.test(label)) return false;
+  if (!label.startsWith('xn--')) return true;
+  const unicode = decodePunycode(label.slice(4));
+  // Stryker disable next-line ConditionalExpression: utan raden blir värdnamnet "null", som aldrig är etiketten.
+  if (unicode === null) return false;
+  return URL.parse(`http://${unicode}`)?.hostname === label;
+}
 
 /**
  * Kontrollerar en e-postadress och returnerar den i säker form (domänen i ASCII, gemener),
@@ -40,7 +57,7 @@ export function normalizeEmail(raw: string): string | null {
   }
   if (ascii.length > 253) return null;
   const labels = ascii.split('.');
-  if (labels.length < 2 || !labels.every((label) => DOMAIN_LABEL.test(label))) return null;
+  if (labels.length < 2 || !labels.every(isValidDomainLabel)) return null;
   if (!TOP_LEVEL.test(labels.at(-1) ?? '')) return null;
   const address = `${local}@${ascii}`;
   return address.length > EMAIL_MAX_LENGTH ? null : address;

@@ -234,6 +234,17 @@ describe('dold och vilseledande text (Unicode)', () => {
     expect(s.sent[0].replyTo).toMatch(/^anna@xn--/);
   });
 
+  it('avvisar trasig punycode i svarsadressen, även där URL-parsern släpper igenom den', async () => {
+    const s = inSendMode();
+    // "xn--abc" avkodas till kontrolltecken och "xn--wca" till ett versalt Ü, som aldrig blir
+    // punycode av sig självt. Cloudflares körmiljö och Node 26 godtar båda som värdnamn.
+    for (const email of ['anna@xn--abc.se', 'anna@xn--wca.se']) {
+      const { body } = await call(request(form({ ...contactFields, email })), s);
+      expect(body).toEqual({ ok: false, error: 'invalid', field: 'email' });
+    }
+    expect(s.sent).toEqual([]);
+  });
+
   it('jämför val efter normalisering, så att samma ord i två former räknas som ett', async () => {
     const s = inSendMode({ siteverify: goodSiteverify('bestall') });
     const req = request(

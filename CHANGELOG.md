@@ -8,7 +8,21 @@ första riktiga kundsajten använder paketet.
 Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
 En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
-## 0.2.1 (ej släppt)
+## 0.2.2 (ej släppt)
+
+### Säkerhet
+
+- E-postadresser med trasig eller falsk punycode i domänen avvisas, t.ex. `anna@xn--a.se` eller
+  en `xn--`-etikett som avkodas till kontrolltecken. Kontrollen byggde på att URL-parsern
+  avvisar sådana domäner. Det gör Node 22, men inte Cloudflares körmiljö (workerd) eller
+  Node 26, så i produktion släpptes de igenom som svarsadress. Risken var låg: domänen kunde
+  bara innehålla a–z, 0–9 och bindestreck, så inget kunde hamna i mejlets huvudrader, men svar
+  till adressen studsade. Nu avkodas varje `xn--`-etikett och måste vara exakt den punycode som
+  domänens tecken ger.
+- Testerna kör nu en sådan adress genom exempel-Workern i workerd, så att skillnader mellan
+  Node och Cloudflares körmiljö syns.
+
+## 0.2.1 (2026-12-19)
 
 ### Nytt
 

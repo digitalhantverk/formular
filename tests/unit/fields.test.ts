@@ -17,6 +17,8 @@ describe('normalizeEmail', () => {
     ['anna@example.com', 'anna@example.com'],
     ['  Anna.B+kafe@Example.COM ', 'Anna.B+kafe@example.com'],
     ['anna@öland.se', 'anna@xn--land-4qa.se'],
+    ['anna@xn--bcher-kva.se', 'anna@xn--bcher-kva.se'],
+    ['anna@bücher.рф', 'anna@xn--bcher-kva.xn--p1ai'],
   ])('godtar %s', (input, expected) => {
     expect(normalizeEmail(input)).toBe(expected);
   });
@@ -34,6 +36,17 @@ describe('normalizeEmail', () => {
     'anna@[127.0.0.1]',
     'anna@192.168.0.1',
     'anna@xn--a.se',
+    // Punycode som inte går att avkoda, eller som inte är den form som domänens tecken ger.
+    'anna@xn--example-.se',
+    'anna@xn--abc.se',
+    'anna@xn--wca.se',
+    'anna@xn--a-3o0i.se', // "a＠", som URL-parsern inte godtar
+    'anna@xn--ab-r13a.se', // "a。b", som blir två etiketter
+    'anna@xn--zz.se',
+    'anna@xn--ab--x.se',
+    'anna@xn--a-ecp.se',
+    'anna@xn--99999999.se',
+    'anna@example.xn--zz',
     'anna@ab\u0378.se',
     'anna@\u00ad.se',
     'anna@localhost',

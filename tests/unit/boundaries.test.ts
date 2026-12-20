@@ -11,7 +11,8 @@ import {
   type WorkerConfig,
 } from '../../src/index';
 import { crashed, withRay } from '../../src/adapters/http/responses';
-import { normalizeEmail } from '../../src/domain/email-address';
+import { isValidDomainLabel, normalizeEmail } from '../../src/domain/email-address';
+import { decodePunycode } from '../../src/domain/punycode';
 import { isTestSecret } from '../../src/adapters/cloudflare/turnstile';
 import { exampleConfig } from '../../example/config';
 import {
@@ -621,5 +622,79 @@ describe('cf-ray på gränsen', () => {
     '0123456789abcdef -ARN',
   ])('utelämnar %j', (ray) => {
     expect(logged(ray)).toEqual({});
+  });
+});
+
+describe('punycode på gränsen', () => {
+  it.each([
+    ['bcher-kva', 'bücher'],
+    ['land-4qa', 'öland'],
+    ['rksmrgs-5wao1o', 'räksmörgås'],
+    ['mnchen-3ya', 'münchen'],
+    ['tda', 'ü'],
+    ['9ca', 'é'],
+    ['zca', 'ß'],
+    ['ls8h', '💩'],
+    ['dn32g', '\u{10FFFF}'],
+    // Exemplen i RFC 3492, avsnitt 7.1.
+    ['egbpdaj6bu4bxfgehfvwxn', 'ليهمابتكلموشعربي؟'],
+    ['ihqwcrb4cv8a8dqg056pqjye', '他们为什么不说中文'],
+    ['4dbcagdahymbxekheh6e0a7fei0b', 'למההםפשוטלאמדבריםעברית'],
+    ['i1baa7eci9glrd9b2ae1bj0hfcgg6iyaf8o0a1dig0cd', 'यहलोगहिन्दीक्योंनहींबोलसकतेहैं'],
+    ['n8jok5ay5dzabd5bym9f0cm5685rrjetr6pdxa', 'なぜみんな日本語を話してくれないのか'],
+    [
+      '989aomsvi5e83db1d2a355cv1e0vak1dwrv93d5xbh15a0dt30a5jpsd879ccm6fea98c',
+      '세계의모든사람들이한국어를이해한다면얼마나좋을까',
+    ],
+    ['b1abfaaepdrnnbgefbadotcwatmq2g4l', 'почемужеонинеговорятпорусски'],
+    ['3B-ww4c5e180e575a65lsy2b', '3年B組金八先生'],
+    ['example-', 'example'],
+    ['', ''],
+  ])('avkodar %s', (input, expected) => {
+    expect(decodePunycode(input)).toBe(expected);
+  });
+
+  it.each([
+    'zz', // slutar mitt i ett tal
+    'ab--x', // bindestreck är ingen siffra
+    '-abc', // avgränsaren först betyder att inget kopierades, och då är "-" en siffra
+    'A', // bara gemener, som URL-parsern ger
+    '{a', // tecknen precis utanför a–z och 0–9
+    '`a',
+    '/a',
+    ':a',
+    'å',
+    'é-tda', // tecken utanför ASCII före avgränsaren
+    '\u0080-tda',
+    '99999999', // för stort tal
+    '9'.repeat(400) + 'a', // så stort att det annars blir Infinity och NaN
+    'bb00h', // kodpunkt över U+10FFFF
+  ])('avvisar %s', (input) => {
+    expect(decodePunycode(input)).toBeNull();
+  });
+});
+
+describe('domänens etiketter på gränsen', () => {
+  // Direkt mot etiketten, eftersom URL-parsern i Node 22 redan stoppar en del av fallen innan
+  // de når kontrollen. I Cloudflares körmiljö gör den inte det.
+  it.each(['example', 'a', 'xn--bcher-kva', 'xn--9ca', 'xn--ls8h', 'ab-cd', 'a--b', 'ab--cd'])(
+    'godtar %s',
+    (label) => {
+      expect(isValidDomainLabel(label)).toBe(true);
+    },
+  );
+
+  it.each([
+    'xn--a', // går inte att avkoda
+    'xn--abc', // kontrolltecken
+    'xn--wca', // versalt Ü, som URL-parsern gör om till ü
+    'xn--a-3o0i', // "a＠", som URL-parsern inte godtar
+    'xn--ab-r13a', // "a。b", som blir två etiketter
+    'xn--example-a', // bara ASCII före avgränsaren och sedan ett tecken som inte blir samma
+    'xn--cd', // "xn--" men inte den form tecknen ger
+    '-ab',
+    'ab-',
+  ])('avvisar %s', (label) => {
+    expect(isValidDomainLabel(label)).toBe(false);
   });
 });
