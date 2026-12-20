@@ -139,6 +139,17 @@ describe('exempel-Workern i workerd', () => {
     expect(outbound).toEqual([]);
   });
 
+  it('avvisar trasig punycode i e-postadressen även i workerd, vars URL-parser godtar den', async () => {
+    siteverify = {
+      success: true,
+      hostname: 'exempel.pages.dev',
+      action: 'kontakt',
+      challenge_ts: new Date().toISOString(),
+    };
+    const result = await submit(dryRun, { ip: '192.0.2.15', extra: { email: 'anna@xn--a.se' } });
+    expect(result).toEqual({ status: 400, body: { ok: false, error: 'invalid', field: 'email' } });
+  });
+
   it('stoppar det fjärde inskicket inom en minut från samma besökare', async () => {
     siteverify = { success: false };
     const statuses = [];

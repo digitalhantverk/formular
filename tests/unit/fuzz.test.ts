@@ -10,6 +10,10 @@ import {
   type WorkerConfig,
 } from '../../src/index';
 import { normalizeEmail } from '../../src/domain/email-address';
+import { decodePunycode } from '../../src/domain/punycode';
+// Node:s egen punycode (punycode.js) är facit. Modulen är föråldrad i Node men finns kvar, och
+// den används bara här i testerna.
+import { decode as referenceDecode, encode as referenceEncode } from 'node:punycode';
 import { multiLine, singleLine } from '../../src/domain/text';
 import { LINE_UNSAFE, MULTILINE_UNSAFE } from '../../src/domain/unsafe';
 import { exampleConfig } from '../../example/config';
@@ -251,6 +255,33 @@ describe('slumptester: fälten var för sig', () => {
         expect(normalizeEmail(input)).not.toBeNull();
       }),
       { numRuns: N * 2 },
+    );
+  });
+
+  it('decodePunycode avkodar allt som punycode.js kodar', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'grapheme', maxLength: 40 }), (text) => {
+        const lower = text.toLowerCase();
+        expect(decodePunycode(referenceEncode(lower).toLowerCase())).toBe(
+          referenceDecode(referenceEncode(lower).toLowerCase()),
+        );
+      }),
+      RUNS,
+    );
+  });
+
+  it('decodePunycode svarar som punycode.js på slumpade strängar', () => {
+    fc.assert(
+      fc.property(fc.stringMatching(/^[a-z0-9-]{0,30}$/), (input) => {
+        let expected: string | null;
+        try {
+          expected = referenceDecode(input);
+        } catch {
+          expected = null;
+        }
+        expect(decodePunycode(input)).toBe(expected);
+      }),
+      RUNS,
     );
   });
 

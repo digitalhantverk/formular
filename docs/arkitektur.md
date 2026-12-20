@@ -33,6 +33,7 @@ lagren.
 | domain/      | `form-config.ts`          | Formulärens konfiguration och kontrollen av den (`validateConfig`)             |
 |              | `submission.ts`           | Inskicket: fälten kontrollerade mot konfigurationen (`parseSubmission`)        |
 |              | `email-address.ts`        | Värdeobjektet e-postadress (`normalizeEmail`)                                  |
+|              | `punycode.ts`             | Avkodning av internationella domäner (`decodePunycode`)                        |
 |              | `text.ts`, `unsafe.ts`    | Text från besökaren: normaliserad, utan farliga tecken                         |
 |              | `calendar.ts`             | Datum och dagens datum i en tidszon                                            |
 |              | `message.ts`              | Meddelandet till ägaren (ämne, text, svarsadress)                              |
