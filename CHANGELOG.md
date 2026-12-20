@@ -8,7 +8,23 @@ första riktiga kundsajten använder paketet.
 Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
 En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
-## 0.2.2 (ej släppt)
+## 0.3.0 (ej släppt)
+
+### Brytande
+
+- Paketet kräver Node 26 (`engines: ^26.15.1`), som är LTS sedan oktober 2026. I sajten: byt
+  `.nvmrc` och `engines` till Node 26 i samma PR som paketet, eftersom `engine-strict` annars
+  stoppar `npm ci`. Cloudflare läser versionen från `.nvmrc`. Koden och konfigurationen är
+  oförändrade; Workern körs som förut i Cloudflares körmiljö, som inte beror på Node-versionen.
+
+### Nytt
+
+- Publiceringen kör npm från Node 26 i stället för en separat Node 24, eftersom Node 26 har
+  npm 11 som `npm stage publish` kräver.
+- `allowScripts` i `package.json`: installationsskripten för esbuild och workerd körs inte
+  (npm 11 blockerar dem som standard). Testerna och bygget fungerar utan dem.
+
+## 0.2.2 (2026-12-21)
 
 ### Säkerhet
 

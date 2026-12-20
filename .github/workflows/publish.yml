@@ -77,12 +77,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # npm stage publish kräver npm 11.15.0 eller senare. Node 22 har npm 10, Node 24 har npm 11.
-      # Node 24 används bara för att köra npm stage publish; inget av paketets kod körs här. Ingen
+      # npm stage publish kräver npm 11.15.0 eller senare, som följer med Node 26 (.nvmrc). Ingen
       # separat npm-installation från registret i det här jobbet.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
 
