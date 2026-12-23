@@ -8,7 +8,7 @@ första riktiga kundsajten använder paketet.
 Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
 En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
-## 0.3.0 (ej släppt)
+## 0.3.0 (2026-12-23)
 
 ### Brytande
 
@@ -25,7 +25,7 @@ En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
   installationsskripten för esbuild och workerd körs inte (npm 11 blockerar dem som standard).
   Testerna och bygget fungerar utan dem.
 
-## 0.2.2 (ej släppt)
+## 0.2.2 (2026-12-23)
 
 ### Säkerhet
 
