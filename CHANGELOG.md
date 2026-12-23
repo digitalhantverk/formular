@@ -21,10 +21,11 @@ En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
 - Publiceringen kör npm från Node 26 i stället för en separat Node 24, eftersom Node 26 har
   npm 11 som `npm stage publish` kräver.
-- `allowScripts` i `package.json`: installationsskripten för esbuild och workerd körs inte
-  (npm 11 blockerar dem som standard). Testerna och bygget fungerar utan dem.
+- `allowScripts` i `package.json` (npm 11, hanteras med `npm install-scripts`):
+  installationsskripten för esbuild och workerd körs inte (npm 11 blockerar dem som standard).
+  Testerna och bygget fungerar utan dem.
 
-## 0.2.2 (2026-12-21)
+## 0.2.2 (ej släppt)
 
 ### Säkerhet
 
