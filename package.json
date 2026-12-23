@@ -1,6 +1,6 @@
 {
   "name": "@digitalhantverk/formular",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Återanvändbar formulär-Worker för Cloudflare: Turnstile, hastighetsgräns, strikt fältkontroll och mejl via Email Sending. Inget sparas.",
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "provenance": true
   },
   "engines": {
-    "node": "^22.23.4"
+    "node": "^26.15.1"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -45,7 +45,7 @@
     "@playwright/test": "^1.66.1",
     "@stryker-mutator/core": "^10.2.0",
     "@stryker-mutator/vitest-runner": "^10.2.0",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "fast-check": "^5.0.1",
@@ -60,5 +60,9 @@
     "@stryker-mutator/core": {
       "minimatch": "^11.0.19"
     }
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "workerd": false
   }
 }
