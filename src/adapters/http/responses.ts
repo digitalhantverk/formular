@@ -60,8 +60,17 @@ export type LogEvent = keyof typeof LEVELS;
 export type Log = (event: LogEvent, details?: Record<string, string | string[]>) => void;
 
 /** Skriver händelsen som en rad JSON i Cloudflares logg, på händelsens nivå. */
-export const writeLog: Log = (event, details) =>
-  console[LEVELS[event]](JSON.stringify({ event, ...details }));
+export const writeLog: Log = (event, details) => {
+  const line = JSON.stringify({ event, ...details });
+  switch (LEVELS[event]) {
+    case 'info':
+      return console.info(line);
+    case 'warn':
+      return console.warn(line);
+    case 'error':
+      return console.error(line);
+  }
+};
 
 /**
  * Cloudflares id för ett anrop: 16 hexsiffror, i webbläsaren följda av en flygplatskod
