@@ -36,6 +36,7 @@ lagren.
 |              | `punycode.ts`             | Avkodning av internationella domäner (`decodePunycode`)                        |
 |              | `text.ts`, `unsafe.ts`    | Text från besökaren: normaliserad, utan farliga tecken                         |
 |              | `calendar.ts`             | Datum och dagens datum i en tidszon                                            |
+|              | `client-error.ts`         | Felrapporten från webbläsaren: bara fasta koder (`parseClientError`)           |
 |              | `message.ts`              | Meddelandet till ägaren (ämne, text, svarsadress)                              |
 | application/ | `ports.ts`                | Vad användningsfallet behöver av omvärlden: människokontroll, brevlåda, klocka |
 |              | `submit-form.ts`          | Användningsfallet: inskick → utfall                                            |
@@ -52,8 +53,8 @@ lagren.
 1. `handler.ts` stoppar det som inte ska in innan något dyrt görs: fel adress eller metod,
    saknade inställningar, fel ursprung eller innehållstyp, för många anrop, för stor kropp.
    Det är HTTP-skydd och hör därför hemma i adaptern. Varje stopp är en `Rejection`, som
-   `reject` gör om till ett svar och högst en loggrad (stopp som vem som helst kan orsaka,
-   som fel adress eller storlek, loggas inte). Därefter kopplar `useCaseContext` ihop
+   `reject` gör om till ett svar och högst en loggrad (fel adress och metod loggas inte, det är
+   robotar som letar). Därefter kopplar `useCaseContext` ihop
    användningsfallet med Turnstile och mejltjänsten.
 2. `submitForm` kontrollerar fälten och fällan (billigt, inget nätverk), sedan biljetten hos
    människokontrollen, och mejlar bara om allt gått igenom. Det returnerar ett `Outcome`, aldrig
@@ -61,7 +62,11 @@ lagren.
 3. `respond` gör om utfallet till ett allmänt hållet svar och en loggrad. Ett oväntat fel (en
    bugg) fångas i `index.ts` och blir ett svar i `crashed`. Att varje stopp och utfall har
    exakt en gren i en `switch` i `responses.ts` gör det lätt att se, och testa, att
-   inget besökaren skrivit loggas.
+   inget besökaren skrivit loggas. Där står också varje händelses nivå (`LEVELS`).
+
+En **felrapport** från webbläsaren går genom samma skydd (`admit` i `handler.ts`) men med egna
+räknare och en mindre storleksgräns. Sedan prövar `parseClientError` den, och `noted` loggar den.
+Den når aldrig användningsfallet, eftersom inget ska skickas.
 
 ## Gemensamt språk
 
@@ -78,6 +83,7 @@ Samma ord används i koden, dokumentationen och samtalen (DDD:s "ubiquitous lang
 | Människokontroll  | `HumanVerifier`     | Den som prövar biljetten (i dag Turnstile)                      |
 | Brevlåda          | `Mailer`            | Den som skickar meddelandet (i dag Cloudflares mejltjänst)      |
 | Torrläge / skarpt | `mode`, `Delivery`  | Allt kontrolleras, men bara skarpt läge skickar                 |
+| Felrapport        | `ClientError`       | En fast kod för något som gick fel i besökarens webbläsare      |
 | Utfall            | `Outcome`           | Hur ett inskick slutade                                         |
 
 ## Medvetet utelämnat
@@ -99,13 +105,13 @@ Samma ord används i koden, dokumentationen och samtalen (DDD:s "ubiquitous lang
 Arbetsgången för en ändring: skriv testet först och se det bli rött, skriv koden tills det blir
 grönt, städa. Testerna speglar lagren:
 
-| Nivå            | Filer                                                      | Testar                                           |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------------ |
-| Domän           | `fields.test.ts`, `config.test.ts`, `fuzz.test.ts`         | Regler och gränser, utan omvärld                 |
-| Användningsfall | `submit-form.test.ts`                                      | Ordningen och utfallen, med låtsade portar       |
-| Adaptrar        | `settings.test.ts`, `mailer.test.ts`, `responses.test.ts`  | Översättningen till och från Cloudflare och HTTP |
-| Hela vägen      | `handler.test.ts`, `attacks.test.ts`, `boundaries.test.ts` | Paketets gränssnitt, angrepp och gränsfall       |
-| Riktig miljö    | `tests/worker/`, `tests/e2e/`                              | workerd och en riktig webbläsare                 |
+| Nivå            | Filer                                                                      | Testar                                           |
+| --------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
+| Domän           | `fields.test.ts`, `config.test.ts`, `client-error.test.ts`, `fuzz.test.ts` | Regler och gränser, utan omvärld                 |
+| Användningsfall | `submit-form.test.ts`                                                      | Ordningen och utfallen, med låtsade portar       |
+| Adaptrar        | `settings.test.ts`, `mailer.test.ts`, `responses.test.ts`                  | Översättningen till och från Cloudflare och HTTP |
+| Hela vägen      | `handler.test.ts`, `attacks.test.ts`, `boundaries.test.ts`                 | Paketets gränssnitt, angrepp och gränsfall       |
+| Riktig miljö    | `tests/worker/`, `tests/e2e/`                                              | workerd och en riktig webbläsare                 |
 
 Testerna på hela vägen går genom `handleRequest` och bryr sig inte om hur koden inuti är
 uppdelad. De skrevs före uppdelningen i lager och gick igenom efter den med bara nya

@@ -8,6 +8,37 @@ första riktiga kundsajten använder paketet.
 Varje version har avsnitten **Säkerhet**, **Brytande**, **Nytt** och **Rättat** när de behövs.
 En version med ett Säkerhet-avsnitt ska ut till alla sajter inom 7 dagar.
 
+## 0.4.0 (2026-12-24)
+
+Sajternas konfiguration behöver inte ändras. Svar och loggar ändras på ett par ställen, så det
+är ändå en ny mellanversion.
+
+### Brytande
+
+- Fel hemlig nyckel för Turnstile (`invalid-input-secret`, `missing-input-secret`) är ett fel hos
+  sajten: svaret är 503 `unavailable` i stället för 403 `turnstile`, och händelsen är
+  `turnstile-unavailable` i stället för `turnstile-rejected`.
+- Loggarna har nivåer: `info` för det som gick bra, `warn` för stopp och `error` för fel hos
+  sajten eller Cloudflare. Tidigare var nästan allt `warn`. Händelsernas namn är desamma. Larm
+  som bygger på nivån behöver ses över.
+- Inskick med fel innehållstyp, för stora eller oläsliga inskick loggas nu (`unsupported`,
+  `too-large`, `unreadable`). Tidigare stoppades de utan spår.
+
+### Nytt
+
+- `clientErrorPath` (valfri): sajtens skript kan rapportera fel i besökarens webbläsare med en
+  fast felkod, t.ex. när Turnstile inte går att ladda. Bara fasta koder godtas, och de räknas för
+  sig i hastighetsgränsen. Se README, "Fel i besökarens webbläsare".
+- Ett oväntat fel loggas med platsen i koden (`at`: funktion, rad och kolumn), aldrig med
+  felmeddelandet.
+- Typerna `LogEvent` och `ClientErrorCode` exporteras.
+- README beskriver alla händelser och rekommenderar `redact_query_string: true` i sajtens
+  `wrangler.jsonc`, så att det som står efter frågetecknet i adressen inte sparas i loggen.
+
+### Rättat
+
+- `cf-ray` kom aldrig med i loggraderna, eftersom Workern får det utan flygplatskoden.
+
 ## 0.3.0 (2026-12-23)
 
 ### Brytande

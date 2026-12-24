@@ -60,10 +60,8 @@ Inget mejlas förrän alla har gått igenom. Fallerar en, skickas ingenting.
    Cloudflare försöker Workern en gång till och skickar annars inget.
 
 Mejlet är ren text med formulärets fasta ämnesrad. Besökarens uppgifter står bara i
-brödtexten, utom en kontrollerad adress som blir svarsadress. Loggarna innehåller bara
-händelse, formulärets adress, namnet på ett felaktigt fält, Cloudflares felkoder och anropets
-`cf-ray` (så att samma anrop kan följas från sajten till Workern), aldrig något besökaren
-skrivit.
+brödtexten, utom en kontrollerad adress som blir svarsadress. Vad som loggas står under
+[Loggarna](#loggarna).
 
 Svaren är JSON: `{ ok: true }`, `{ ok: true, dryRun: true }` eller `{ ok: false, error }`, där
 `error` är `not_found`, `method`, `forbidden`, `unsupported`, `too_large`, `rate_limited`,
@@ -84,6 +82,8 @@ det).
 | `fields`       | 1–30 fält, i den ordning de ska stå i mejlet; nyckeln är `name`-attributet |
 | `maxBodyBytes` | valfri, 1024–65536 (standard 32768)                                        |
 
+`clientErrorPath` (valfri) är adressen dit sajtens skript rapporterar fel i webbläsaren, se
+[Fel i besökarens webbläsare](#fel-i-besökarens-webbläsare). Den har samma form som `path`.
 `timeZone` (standard `Europe/Stockholm`) gäller datumfälten. Fältnamn får bara ha a–z, 0–9
 och `_`; `_gotcha` och `cf-turnstile-response` är reserverade.
 
@@ -117,7 +117,9 @@ Workern som bestämmer.
 
 Se [`example/wrangler.jsonc`](example/wrangler.jsonc). Workern ska inte ha någon egen adress
 (`workers_dev: false`, `preview_urls: false`) och Cloudflares automatiska anropsloggar ska vara
-avstängda (`invocation_logs: false`), eftersom de innehåller IP-adresser.
+avstängda (`invocation_logs: false`), eftersom de innehåller IP-adresser. Sätt också
+`redact_query_string: true`: Cloudflare sparar adressen med varje loggrad, och det som står efter
+frågetecknet kan annars innehålla vad som helst.
 
 ### Lägen
 
@@ -128,6 +130,45 @@ avstängda (`invocation_logs: false`), eftersom de innehåller IP-adresser.
 
 **Demosajter** som aldrig ska skicka något får ingen `send_email`-bindning alls. Då kan Workern
 inte mejla ens om `MODE` sätts till `send` av misstag.
+
+## Loggarna
+
+Varje inskick och varje stopp blir högst en rad i Cloudflares logg, som JSON med fältet `event`.
+Raden innehåller bara händelsen, formulärets adress, namnet på ett felaktigt fält, felkoder,
+platsen i koden vid ett oväntat fel och anropets `cf-ray`. Aldrig något besökaren skrivit,
+IP-adresser eller felmeddelanden. Fel adress och fel metod loggas inte.
+
+| Nivå    | Betyder                             | Händelser (`event`)                                                                                                                                                                               |
+| ------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `info`  | Som det ska                         | `sent`, `dry-run`                                                                                                                                                                                 |
+| `warn`  | Stoppat, eller besökarens problem   | `invalid`, `honeypot`, `turnstile-rejected`, `forbidden-origin`, `forbidden-fetch-site`, `unsupported`, `rate-limited`, `too-large`, `unreadable`, `client-error`, `invalid-client-error`         |
+| `error` | Fel hos sajten eller hos Cloudflare | `not-configured`, `missing-client-ip`, `turnstile-unavailable` (även fel hemlig nyckel: `codes` är då `invalid-input-secret`), `send-failed`, `error` (en bugg: `type` och `at`, platsen i koden) |
+
+En enstaka rad på nivån `warn` är normal. Många på kort tid kan betyda att sajtens eget formulär
+är trasigt.
+
+### Fel i besökarens webbläsare
+
+Går något fel innan formuläret når Workern syns det inte i loggarna. Därför kan sajtens skript
+skicka en fast felkod till `clientErrorPath`:
+
+```ts
+const body = new URLSearchParams({ form: '/api/kontakt', code: 'turnstile-load' });
+void fetch('/api/formularfel', { method: 'POST', body, keepalive: true }).catch(() => {});
+```
+
+| `code`            | När                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `turnstile-load`  | Turnstiles skript gick inte att ladda                                                                    |
+| `turnstile-error` | Turnstile gav ett fel. Skicka gärna med `turnstile`, den sexsiffriga felkoden från dess `error-callback` |
+| `no-response`     | Inskicket fick inget svar                                                                                |
+| `bad-response`    | Svaret var inte det väntade                                                                              |
+
+Workern godtar bara de här koderna och formulärens egna adresser, från sajten själv, och räknar
+rapporterna för sig i hastighetsgränsen så att de inte tar av formulärens utrymme. Svaret är
+`{ ok: true }`. Skicka varje kod högst en gång per sidvisning och bry dig inte om svaret.
+En rapport kan förfalskas av vem som helst, så den loggas som `warn` och är en ledtråd, inget
+bevis. Saknar besökaren nät kommer den inte fram.
 
 ## Använda paketet i en sajt
 
@@ -142,7 +183,7 @@ inget byggsteg och ingen nyckel behövs.
 
 1. Ge Workern en egen mapp med egen `package.json`, så att Workerns beroenden inte blandas med
    sajtens.
-2. `npm install @digitalhantverk/formular@0.2.0 --save-exact`. Lås versionen och uppdatera med
+2. `npm install @digitalhantverk/formular@0.4.0 --save-exact`. Lås versionen och uppdatera med
    flit.
 3. `npm audit signatures` kontrollerar att registrets signaturer och ursprungsuppgifterna
    (provenance) är giltiga. Vilket repo och arbetsflöde som byggde versionen står under

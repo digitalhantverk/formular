@@ -3,6 +3,7 @@ import {
   handleRequest,
   type Deps,
   type Env,
+  type LogEvent,
   type OutgoingEmail,
   type RateLimit,
 } from '../src/index';
@@ -96,7 +97,7 @@ export interface Setup {
 
 export function setup({ env = {}, siteverify }: Setup = {}) {
   const sent: OutgoingEmail[] = [];
-  const logs: { event: string; details?: Record<string, string | string[]> }[] = [];
+  const logs: { event: LogEvent; details?: Record<string, string | string[]> }[] = [];
   const verifyCalls: FormData[] = [];
   const fullEnv: Env = {
     MODE: 'dry-run',

@@ -153,6 +153,29 @@ test.describe('sajten själv', () => {
   });
 });
 
+test.describe('felrapporten från webbläsaren', () => {
+  /** Skickar en rapport som sajtens skript gör, från sidan som visas. */
+  const sendReport = (page: Page) =>
+    Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST'),
+      page.evaluate((url) => {
+        const body = new URLSearchParams({ form: '/api/kontakt', code: 'turnstile-load' });
+        void fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, body });
+      }, `${site}/api/formularfel`),
+    ]).then(([response]) => response.status());
+
+  test('från sajten själv tas emot', async ({ page }) => {
+    await serve(page, `${site}/kontakt`, CONTACT_FORM('/api/kontakt'));
+    expect(await sendReport(page)).toBe(200);
+    expect(siteverifyCalls).toEqual([]);
+  });
+
+  test('från en annan sajt avvisas', async ({ page }) => {
+    await serve(page, `${attacker}/ond`, CONTACT_FORM(`${site}/api/kontakt`));
+    expect(await sendReport(page)).toBe(403);
+  });
+});
+
 test.describe('en annan sajt (CSRF)', () => {
   test('ett formulär på en annan sajt som postar hit avvisas', async ({ page }) => {
     await serve(page, `${attacker}/ond`, CONTACT_FORM(`${site}/api/kontakt`));

@@ -835,7 +835,9 @@ describe('besökarens text i ett oväntat fel', () => {
       console.error = original;
     }
     expect(JSON.stringify(errors)).not.toContain('anna');
-    expect(errors.map((e) => JSON.parse(String(e)))).toEqual([{ event: 'error', type: 'unknown' }]);
+    expect(errors.map((e) => JSON.parse(String(e)))).toMatchObject([
+      { event: 'error', type: 'unknown' },
+    ]);
   });
 });
 
@@ -889,7 +891,7 @@ describe('spårbarhet med cf-ray', () => {
     } finally {
       console.error = original;
     }
-    expect(errors.map((e) => JSON.parse(String(e)))).toEqual([
+    expect(errors.map((e) => JSON.parse(String(e)))).toMatchObject([
       { event: 'error', type: 'TypeError', ray: RAY },
     ]);
   });

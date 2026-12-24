@@ -157,6 +157,27 @@ describe('exempel-Workern i workerd', () => {
     expect(statuses).toEqual([403, 403, 403, 429]);
   });
 
+  it('räknar felrapporter för sig, så att de inte stoppar ett inskick', async () => {
+    siteverify = { success: false };
+    const report = async () => {
+      const response = await dryRun.fetch(`${ORIGIN}/api/formularfel`, {
+        method: 'POST',
+        body: new URLSearchParams({ form: '/api/kontakt', code: 'no-response' }).toString(),
+        headers: {
+          origin: ORIGIN,
+          'content-type': 'application/x-www-form-urlencoded',
+          'cf-connecting-ip': '192.0.2.16',
+        },
+      });
+      return response.status;
+    };
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push(await report());
+    expect(statuses).toEqual([200, 200, 200, 429]);
+    // Samma besökare kan fortfarande skicka formuläret (här nekas biljetten).
+    expect((await submit(dryRun, { ip: '192.0.2.16' })).status).toBe(403);
+  });
+
   it('kan inte skicka mejl alls utan mejlbindningen, inte ens i skarpt läge', async () => {
     outbound.length = 0;
     const result = await submit(send, { ip: '192.0.2.14' });

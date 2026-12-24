@@ -339,6 +339,20 @@ describe('vad som loggas och svaras', () => {
     ]);
   });
 
+  it.each(['invalid-input-secret', 'missing-input-secret'])(
+    'fel hemlig nyckel (%s) är vårt fel, inte besökarens, och prövas inte igen',
+    async (code) => {
+      const s = setup({ siteverify: { success: false, 'error-codes': [code] } });
+      const { status, body } = await call(request(), s);
+      expect(status).toBe(503);
+      expect(body).toEqual({ ok: false, error: 'unavailable' });
+      expect(s.verifyCalls).toHaveLength(1);
+      expect(s.logs).toEqual([
+        { event: 'turnstile-unavailable', details: { form: '/api/kontakt', codes: [code] } },
+      ]);
+    },
+  );
+
   it('loggar varje utfall med rätt detaljer', async () => {
     const logs = async (s: ReturnType<typeof setup>, req: Request) => {
       await call(req, s);
@@ -464,20 +478,26 @@ describe('exakta svar och loggar för varje stopp', () => {
       'forbidden',
       ['forbidden-fetch-site'],
     ],
-    ['fel typ', () => request('x', { 'content-type': 'text/plain' }), 415, 'unsupported', []],
+    [
+      'fel typ',
+      () => request('x', { 'content-type': 'text/plain' }),
+      415,
+      'unsupported',
+      ['unsupported'],
+    ],
     [
       'för stort',
       () => request(form({ ...contactFields, message: 'x'.repeat(40_000) })),
       413,
       'too_large',
-      [],
+      ['too-large'],
     ],
     [
       'trasigt',
       () => request('--x', { 'content-type': 'multipart/form-data; boundary=y' }),
       400,
       'invalid',
-      [],
+      ['unreadable'],
     ],
   ] as [string, () => Request, number, string, string[]][])(
     '%s',
@@ -593,7 +613,7 @@ describe('feltypen i ett oväntat fel', () => {
     crashed(Object.assign(new Error(), { name }), (event, details) =>
       logs.push({ event, details }),
     );
-    expect(logs).toEqual([{ event: 'error', details: { type } }]);
+    expect(logs).toMatchObject([{ event: 'error', details: { type } }]);
   });
 });
 
@@ -603,13 +623,16 @@ describe('cf-ray på gränsen', () => {
     withRay(
       (_, details) => entries.push(details ?? {}),
       new Request(ORIGIN, { headers: { 'cf-ray': ray } }),
-    )('x');
+    )('sent');
     return entries[0];
   };
 
-  it.each(['0123456789abcdef-ARN', 'ffffffffffffffff-SJC'])('godtar %s', (ray) => {
-    expect(logged(ray)).toEqual({ ray });
-  });
+  it.each(['0123456789abcdef-ARN', 'ffffffffffffffff-SJC', '0123456789abcdef'])(
+    'godtar %s',
+    (ray) => {
+      expect(logged(ray)).toEqual({ ray });
+    },
+  );
 
   it.each([
     '0123456789abcde-ARN', // 15 hexsiffror
@@ -620,6 +643,8 @@ describe('cf-ray på gränsen', () => {
     '0123456789abcdef-arn', // gemener
     '0123456789abcdefARN', // inget bindestreck
     '0123456789abcdef -ARN',
+    '0123456789abcdef-', // koden saknas
+    '0123456789abcde', // utan kod och för kort
   ])('utelämnar %j', (ray) => {
     expect(logged(ray)).toEqual({});
   });
