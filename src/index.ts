@@ -8,7 +8,7 @@
 // Adresser, mottagare och nycklar står i sajtens wrangler.jsonc och hemligheter (se README).
 import type { Env } from './adapters/cloudflare/env';
 import { handleRequest, type Deps } from './adapters/http/handler';
-import { crashed, withRay } from './adapters/http/responses';
+import { crashed, withRay, writeLog } from './adapters/http/responses';
 import { validateConfig, type WorkerConfig } from './domain/form-config';
 
 export interface FormWorker {
@@ -30,17 +30,11 @@ export function createFormWorker(config: WorkerConfig, deps?: Partial<Deps>): Fo
           fetch: (input, init) => fetch(input, init),
           now: () => Date.now(),
           uuid: () => crypto.randomUUID(),
-          log: (event, details) => console.warn(JSON.stringify({ event, ...details })),
+          log: writeLog,
           ...deps,
         });
       } catch (error) {
-        return crashed(
-          error,
-          withRay(
-            (event, details) => console.error(JSON.stringify({ event, ...details })),
-            request,
-          ),
-        );
+        return crashed(error, withRay(writeLog, request));
       }
     },
   };
@@ -61,7 +55,8 @@ export type {
   CheckboxField,
 } from './domain/form-config';
 export { handleRequest, type Deps } from './adapters/http/handler';
-export type { ErrorCode, FormResponse } from './adapters/http/responses';
+export type { ErrorCode, FormResponse, LogEvent } from './adapters/http/responses';
+export type { ClientErrorCode } from './domain/client-error';
 export { FIELD_LIMITS } from './domain/submission';
 export { normalizeEmail } from './domain/email-address';
 export { isTestSecret } from './adapters/cloudflare/turnstile';

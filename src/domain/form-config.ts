@@ -91,6 +91,11 @@ export interface WorkerConfig {
   forms: readonly FormConfig[];
   /** Tidszonen för datumfält. Standard Europe/Stockholm. */
   timeZone?: string;
+  /**
+   * Adressen dit sajtens skript rapporterar fel i besökarens webbläsare, t.ex.
+   * "/api/formularfel". Utelämnad = inga rapporter tas emot. Se client-error.ts.
+   */
+  clientErrorPath?: string;
 }
 
 /** Fält som formuläret alltid har och som därför inte får användas som egna fältnamn. */
@@ -100,6 +105,7 @@ export const DEFAULT_MAX_BODY_BYTES = 32 * 1024;
 /** Tidszonen som datumfältens gränser räknas i, om konfigurationen inte anger någon. */
 export const DEFAULT_TIME_ZONE = 'Europe/Stockholm';
 const MAX_BODY_BYTES_CAP = 64 * 1024;
+const PATH = /^\/api\/[a-z0-9-]{1,40}$/;
 const MAX_LENGTH_CAP = { text: 500, textarea: 10_000 } as const;
 const MAX_FIELDS = 30;
 const MAX_OPTIONS = 50;
@@ -219,7 +225,7 @@ export function validateConfig(config: WorkerConfig): void {
   const paths = new Set<string>();
   for (const form of config.forms as unknown[]) {
     if (!isRecord(form)) throw new FormConfigError('varje formulär måste vara ett objekt');
-    if (typeof form.path !== 'string' || !/^\/api\/[a-z0-9-]{1,40}$/.test(form.path)) {
+    if (typeof form.path !== 'string' || !PATH.test(form.path)) {
       throw new FormConfigError('path måste se ut som /api/namn');
     }
     if (paths.has(form.path)) throw new FormConfigError(`${form.path} står två gånger`);
@@ -249,5 +255,14 @@ export function validateConfig(config: WorkerConfig): void {
     const replyTo = entries.filter(([, f]) => f.type === 'email' && f.replyTo);
     if (replyTo.length > 1)
       throw new FormConfigError(`${form.path}: högst ett fält får vara replyTo`);
+  }
+  const { clientErrorPath } = config;
+  if (clientErrorPath !== undefined) {
+    if (typeof clientErrorPath !== 'string' || !PATH.test(clientErrorPath)) {
+      throw new FormConfigError('clientErrorPath måste se ut som /api/namn');
+    }
+    if (paths.has(clientErrorPath)) {
+      throw new FormConfigError('clientErrorPath är redan ett formulärs adress');
+    }
   }
 }

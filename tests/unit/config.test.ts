@@ -34,6 +34,9 @@ describe('validateConfig', () => {
 
   it.each([
     ['inga formulär', { forms: [] }],
+    ['felrapporter utanför /api/', { forms: [base], clientErrorPath: '/fel' }],
+    ['felrapporter på ett formulärs adress', { forms: [base], clientErrorPath: base.path }],
+    ['felrapporter på en adress som inte är text', { forms: [base], clientErrorPath: 1 as never }],
     ['okänd tidszon', { forms: [base], timeZone: 'Mars/Olympus' }],
     ['adress utanför /api/', withForm({ path: '/kontakt' })],
     ['adress med versaler', withForm({ path: '/api/Kontakt' })],
@@ -131,7 +134,9 @@ describe('createFormWorker', () => {
       console.error = original;
     }
     expect(JSON.stringify(errors)).not.toContain('hemlig');
-    expect(errors.map((e) => JSON.parse(String(e)))).toEqual([{ event: 'error', type: 'Error' }]);
+    expect(errors.map((e) => JSON.parse(String(e)))).toMatchObject([
+      { event: 'error', type: 'Error' },
+    ]);
   });
 });
 
@@ -177,7 +182,7 @@ describe('createFormWorker med standardberoenden', () => {
         challenge_ts: new Date().toISOString(),
       });
     });
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const env: Env = {
       ALLOWED_ORIGINS: ORIGIN,
       TURNSTILE_HOSTNAMES: 'exempel.pages.dev',

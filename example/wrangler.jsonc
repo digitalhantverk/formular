@@ -13,8 +13,10 @@
 
   // Bara det koden själv loggar sparas (händelse och felkod, aldrig innehåll). Cloudflares
   // automatiska anropsloggar är avstängda, eftersom de innehåller bl.a. IP-adresser.
+  // redact_query_string tar bort allt efter frågetecknet i adressen, som annars följer med i varje loggrad.
   "observability": {
     "enabled": true,
+    "redact_query_string": true,
     "logs": { "enabled": true, "invocation_logs": false },
     "traces": { "enabled": false }
   },

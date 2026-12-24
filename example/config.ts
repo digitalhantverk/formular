@@ -3,6 +3,7 @@
 import type { WorkerConfig } from '../src/index';
 
 export const exampleConfig: WorkerConfig = {
+  clientErrorPath: '/api/formularfel',
   forms: [
     {
       path: '/api/kontakt',

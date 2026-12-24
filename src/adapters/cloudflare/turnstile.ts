@@ -10,6 +10,8 @@ const MAX_AGE_MS = 5 * 60 * 1000;
 /** Tillåten skillnad mellan klockor, om biljetten verkar utfärdad lite i framtiden. */
 const CLOCK_SKEW_MS = 60 * 1000;
 const TIMEOUT_MS = 5000;
+/** Felkoder som är vårt eller Cloudflares fel: fel hemlig nyckel, eller ett internt fel. */
+const NOT_THE_VISITOR = ['missing-input-secret', 'invalid-input-secret', 'internal-error'];
 
 export interface TurnstileOptions {
   token: string;
@@ -91,7 +93,7 @@ export async function verifyTurnstile(options: TurnstileOptions): Promise<Verdic
   if (data.success !== true) {
     return {
       ok: false,
-      reason: codes.includes('internal-error') ? 'unavailable' : 'rejected',
+      reason: codes.some((code) => NOT_THE_VISITOR.includes(code)) ? 'unavailable' : 'rejected',
       codes,
     };
   }
