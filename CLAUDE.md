@@ -56,5 +56,7 @@ i sajternas egna inställningar.
   sajt".
 - Kör `npm run verify` och `npm run test:e2e` innan du säger att en ändring är klar.
 - Actions i arbetsflödena låses till en commit (SHA) med versionen som kommentar.
-- **Arbetsflöde:** gren → PR → CI → granskning → merge. Pusha aldrig direkt till `main`.
+- **Arbetsflöde:** gren → PR → CI → oberoende granskning → merge. Granskaren har inte
+  skrivit koden och bedömer lösningen, säkerheten, testerna och dokumentationen (ägarens interna skill
+  `granska-pr`). Pusha aldrig direkt till `main`.
   Merga aldrig med någon röd eller pågående kontroll (ägarens regel).
